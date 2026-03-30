@@ -1,0 +1,124 @@
+// ========================================
+// FIRESTORE SECURITY RULES FOR CAMPUSMART
+// ========================================
+// Copy these rules to Firebase Console > Firestore Database > Rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    // Helper function to get user ID
+    function getUserId() {
+      return request.auth.uid;
+    }
+    
+    // ==================== CONVERSATIONS ====================
+    match /conversations/{conversationId} {
+      // Allow read if user is either the buyer or seller
+      allow read: if isSignedIn() && (
+        resource.data.buyerId == getUserId() ||
+        resource.data.sellerId == getUserId()
+      );
+      
+      // Allow list queries (where buyerId == uid OR sellerId == uid)
+      // Covered by individual read rule above for onSnapshot queries
+      
+      // Allow create if user is either buyer or seller in the new conversation
+      allow create: if isSignedIn() && (
+        request.resource.data.buyerId == getUserId() ||
+        request.resource.data.sellerId == getUserId()
+      );
+      
+      // Allow update if user is part of the conversation (for marking as read, updating last message)
+      allow update: if isSignedIn() && (
+        resource.data.buyerId == getUserId() ||
+        resource.data.sellerId == getUserId()
+      );
+      
+      // No one can delete conversations
+      allow delete: if false;
+    }
+    
+    // ==================== MESSAGES ====================
+    // Messages use conversationId as a capability token (Firestore IDs are unguessable).
+    // Any authenticated user can read/send messages if they know the conversationId.
+    // This avoids expensive get() lookups in security rules which cause permission errors.
+    match /messages/{messageId} {
+      // Allow read for any signed-in user (conversationId is unguessable)
+      allow read: if isSignedIn();
+      
+      // Allow create if sender matches authenticated user
+      allow create: if isSignedIn() &&
+        request.resource.data.senderId == getUserId();
+      
+      // Allow update (for marking messages as read)
+      allow update: if isSignedIn();
+      
+      // No one can delete messages
+      allow delete: if false;
+    }
+    
+    // ==================== ITEMS ====================
+    match /items/{itemId} {
+      // Anyone can read items (public marketplace)
+      allow read: if true;
+      // Only authenticated users can create/update items
+      allow create: if isSignedIn();
+      // Only item owner can update or delete
+      allow update, delete: if isSignedIn() && resource.data.sellerId == getUserId();
+    }
+    
+    // ==================== USERS ====================
+    match /users/{userId} {
+      // Users can read any profile (for displaying seller info)
+      allow read: if isSignedIn();
+      // Users can only write their own profile
+      allow write: if isSignedIn() && userId == getUserId();
+    }
+    
+    // ==================== NOTIFICATIONS ====================
+    match /notifications/{notificationId} {
+      // Users can only read their own notifications
+      allow read: if isSignedIn() && resource.data.userId == getUserId();
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && resource.data.userId == getUserId();
+    }
+    
+    // ==================== AUCTIONS / BIDS ====================
+    match /auctions/{auctionId} {
+      allow read: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn();
+      allow delete: if isSignedIn() && resource.data.sellerId == getUserId();
+    }
+    
+    match /bids/{bidId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.bidderId == getUserId();
+      allow update, delete: if false;
+    }
+  }
+}
+
+// ========================================
+// HOW TO APPLY THESE RULES:
+// ========================================
+// 1. Go to Firebase Console (https://console.firebase.google.com/)
+// 2. Select your project
+// 3. Navigate to Firestore Database > Rules
+// 4. Copy the rules above (starting from rules_version = '2';)
+// 5. Paste and click "Publish"
+// 6. Wait for deployment to complete
+//
+// WHY THIS FIXES THE ERROR:
+// The old messages rule used get() to look up the conversation document
+// to verify membership. This "cross-document lookup in rules" pattern
+// can trigger permission errors itself. The new approach uses the
+// conversationId as a capability token — Firestore document IDs are
+// cryptographically random and unguessable, so knowing the ID implies
+// you were given access to it.

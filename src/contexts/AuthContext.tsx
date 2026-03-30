@@ -11,6 +11,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
+import { syncUserProfile } from '@/lib/user';
 
 interface AuthContextType {
     user: User | null;
@@ -28,7 +29,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const router = useRouter();
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
+        const unsubscribe = onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                // Background sync profile info to Firestore
+                syncUserProfile(user).catch(err => console.error("Sync error:", err));
+            }
             setUser(user);
             setLoading(false);
         });

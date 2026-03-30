@@ -22,6 +22,7 @@ import { MobileMenu } from "@/components/marketplace/MobileMenu";
 import ClientLayout from "./ClientLayout";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { ChatProvider } from "@/contexts/ChatContext";
 
 
 export default function RootLayout({
@@ -35,14 +36,16 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-50 text-slate-900 pb-20 md:pb-0`}
       >
         <AuthProvider>
-          <ClientLayout>
-            <Navbar />
-            <main className="min-h-screen">
-              {children}
-            </main>
-            <MobileMenu />
-            <Toaster position="top-center" richColors />
-          </ClientLayout>
+          <ChatProvider>
+            <ClientLayout>
+              <Navbar />
+              <main className="min-h-screen">
+                {children}
+              </main>
+              <MobileMenu />
+              <Toaster position="top-center" richColors />
+            </ClientLayout>
+          </ChatProvider>
         </AuthProvider>
       </body>
     </html>

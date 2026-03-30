@@ -5,3 +5,5 @@
     "framework": "nextjs",
     "outputDirectory": ".next"
 }
+{
+    "build command:"npm run dev";}
